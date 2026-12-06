@@ -16,6 +16,11 @@ pub mod breaker;
 /// Driver encodeur rotatif : lecture des impulsions et du bouton.
 pub mod encoder;
 
+/// Driver afficheur à tubes Nixie (2× 74HC595 en cascade + 2× K155ID1 +
+/// 1× NE-2 pour le signe) : température sur deux chiffres, bit-bang de
+/// trois GPIO — cf. doc de module pour la trame.
+pub mod nixie;
+
 /// Driver DS18B20 : capteur de température 1-Wire (authentique ou clone SKIP ROM).
 pub mod ds18b20;
 

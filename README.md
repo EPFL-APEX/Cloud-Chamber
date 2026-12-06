@@ -55,15 +55,14 @@ Câblage réel dans [`src/config/wiring.rs`](src/config/wiring.rs), qui
 
 | Rôle | Broche | Constante |
 |------|--------|-----------|
-| Bus 1-Wire, 8× DS18B20 | GP23 — pull-up 4,7 kΩ **obligatoire** | `PIN_ONEWIRE` |
-| I²C0 — BME280 pression (`0x76`, ambiant absolu) | SDA GP20 / SCL GP21 | `PIN_I2C_*` |
-| Relais compresseur | GP5 | `PIN_COMPRESSOR_RELAY` |
-| Relais haute tension | GP14 | `PIN_HV_RELAY` |
-| Relais chauffage isopropanol | GP9 | `PIN_ISO_HEATER_RELAY` |
-| Relais pompe / éclairage / chauffage vitre | GP7 / GP8 / GP10 | `PIN_PUMP_RELAY`… |
-| Encodeur A / B / bouton | GP26 / GP27 / GP28 | `PIN_ENCODER_*` |
+| Relais **230 V** — HV / compresseur / chauffage IPA / chauffage vitre | GP2 / GP3 / GP4 / GP5 | `PIN_HV_RELAY`… |
+| Relais **12 V** — pompe / éclairage / ventilateurs / bande LED | GP6 / GP7 / GP8 / GP9 | `PIN_PUMP_RELAY`… |
+| Tubes Nixie — data / horloge / latch | GP13 / GP14 / GP15 | `PIN_NIXIE_*` |
 | Écran ILI9341 — SCK / MOSI (SPI0) | GP18 / GP19 | `PIN_SCREEN_*` |
-| Écran — CS / DC / RESET (GPIO) | GP22 / GP16 / GP17 | `PIN_SCREEN_*` |
+| Écran — DC / RESET / CS (GPIO) | GP16 / GP17 / GP20 | `PIN_SCREEN_*` |
+| Bus 1-Wire, 8× DS18B20 | GP22 — pull-up 4,7 kΩ **obligatoire** | `PIN_ONEWIRE` |
+| Encodeur B / A / bouton | GP28 / GP29 / GP23 | `PIN_ENCODER_*` |
+| I²C0 — BME280 pression (`0x76`, ambiant absolu) | SDA GP26 / SCL GP27 | `PIN_I2C_*` |
 
 **Sorties de puissance à 8 mA** (`RELAY_DRIVE_STRENGTH`), pas les 4 mA par
 défaut : le MOC3043 demande jusqu'à 5 mA dans sa LED, et à 4 mA la tension
@@ -74,7 +73,9 @@ gardent 4 mA (entrées CMOS, à côté d'un SPI à 32 MHz).
 ### Drivers
 
 Intégrés : **DS18B20** (1-Wire, accès registre direct, clones supportés) ·
-**BME280** (pression I²C) · **ILI9341** (SPI + framebuffer RAM) · **rotary encodeur** (bouton débruité) · relais **compresseur** et
+**BME280** (pression I²C) · **ILI9341** (SPI + framebuffer RAM) · **rotary encodeur** (bouton débruité) · **tubes Nixie** (2 chiffres + signe
+NE-2, 2× 74HC595 + 2× K155ID1 en bit-bang 3 GPIO, température du milieu de
+plaque) · relais **compresseur** et
 **chauffage** (hystérésis, sens opposés) · relais tout-ou-rien
 (**haute tension**, **pompe**, **éclairage**, **chauffage vitre**).
 
@@ -125,7 +126,7 @@ cargo test-live-ui-linux   # fenêtre SDL2 sur l'UI réelle (optionnel)
 
 Binaires de bring-up, chacun derrière `--features bin-<nom>` : `blinky`,
 `identify_temp_sensors`, `relay_test`, `bme_test`, `screen_test`,
-`encoder_test`, `ui_test`.
+`encoder_test`, `nixie_test`, `ui_test`.
 
 ---
 

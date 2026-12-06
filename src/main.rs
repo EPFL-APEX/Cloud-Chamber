@@ -84,10 +84,11 @@ use cloud_chamber_firmware::shared::settings;
 use cloud_chamber_firmware::cloud_chamber_hal::actuators::Actuators;
 use cloud_chamber_firmware::cloud_chamber_hal::sensors::{IndependentSensors, Sensors};
 use cloud_chamber_firmware::config::operating::REGULATION_BAND_C;
+use cloud_chamber_firmware::cloud_chamber_hal::config::PLATE_MID_IDX;
 use cloud_chamber_firmware::config::wiring::{
     PIN_COMPRESSOR_RELAY, PIN_HV_RELAY, PIN_I2C_SCL, PIN_I2C_SDA, PIN_ISO_HEATER_RELAY,
-    PIN_FANS_RELAY, PIN_LED_STRIP, PIN_LIGHTS_RELAY, PIN_ONEWIRE, PIN_PUMP_RELAY,
-    PIN_WINDOW_HEATER_RELAY,
+    PIN_FANS_RELAY, PIN_LED_STRIP, PIN_LIGHTS_RELAY, PIN_NIXIE_CLK, PIN_NIXIE_DATA,
+    PIN_NIXIE_LATCH, PIN_ONEWIRE, PIN_PUMP_RELAY, PIN_WINDOW_HEATER_RELAY,
 };
 use cloud_chamber_firmware::drivers::bme280::{Bme280Driver, Bme280Sensor};
 use cloud_chamber_firmware::drivers::breaker::GpioBreaker;
@@ -96,6 +97,7 @@ use cloud_chamber_firmware::drivers::ds18b20::{
     Ds18b20Bus, Ds18b20Sensors, Resolution, rp2040_adapter::Rp2040OpenDrain,
 };
 use cloud_chamber_firmware::drivers::heater::Heater;
+use cloud_chamber_firmware::drivers::nixie::NixieDisplay;
 use cloud_chamber_firmware::drivers::relay::{Fans, LedStrip, Lights, Pump, WindowHeater};
 use cloud_chamber_firmware::logic::control_loop;
 use cloud_chamber_firmware::shared::data::{SHARED_STATE, SystemTask};
@@ -255,6 +257,21 @@ fn main() -> ! {
     // Le cœur 0 en est seul propriétaire — cf. `drivers::relay::LedStrip`
     // pour le pourquoi de cette séparation d'avec l'éclairage de chambre.
     let mut bay_lights = LedStrip::new(board::configure_output_pin(PIN_LED_STRIP));
+
+    // ─── Tubes Nixie : température du milieu de plaque ─────────────────────
+    //
+    // Affichage opérateur, propriété du cœur 0 comme la bande LED : ce
+    // n'est pas un actionneur de sécurité, donc pas dans
+    // `safe_panic::POWER_OUTPUT_PINS` — un afficheur allumé pendant une
+    // panique ne met personne en danger, et voir la dernière température
+    // aide au diagnostic. `blank()` au démarrage : le power-on reset du
+    // 74HC595 ne garantit pas l'état de ses sorties.
+    let mut nixie = NixieDisplay::new(
+        board::configure_output_pin(PIN_NIXIE_DATA),
+        board::configure_output_pin(PIN_NIXIE_CLK),
+        board::configure_output_pin(PIN_NIXIE_LATCH),
+    );
+    let _ = nixie.blank();
 
     // Premier rendu : l'opérateur voit le menu pendant la découverte des
     // capteurs, qui prend un instant.
@@ -585,6 +602,13 @@ fn main() -> ! {
         // la courbe ne s'anime qu'au prochain geste — figée, elle prêterait
         // à croire que la machine ne rafraîchit plus.
         if state.new_data {
+            // Tubes Nixie : température du milieu de plaque à chaque
+            // nouveau sondage. Sonde muette : `temps[..]` garde la dernière
+            // valeur reçue (fusion par le cœur 1), on la réaffiche telle
+            // quelle — `temp_mute_mask` dit ce qui est vivant, cf. Stats.
+            if let Some(t) = state.snapshot.temps[PLATE_MID_IDX] {
+                let _ = nixie.show_temperature(t.value);
+            }
             app.sample(&state);
             if matches!(
                 app.current_screen(),
